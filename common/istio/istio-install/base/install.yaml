@@ -4233,17 +4233,19 @@ spec:
     protocol: TCP
     targetPort: 15021
   - name: http2
+    nodePort: 32080
     port: 80
     protocol: TCP
     targetPort: 8080
   - name: https
+    nodePort: 32443
     port: 443
     protocol: TCP
     targetPort: 8443
   selector:
     app: istio-ingressgateway
     istio: ingressgateway
-  type: LoadBalancer
+  type: NodePort
 ---
 apiVersion: v1
 kind: Service
