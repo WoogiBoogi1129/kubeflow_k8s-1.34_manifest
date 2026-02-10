@@ -1,0 +1,19 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: enterprise-gateway
+  namespace: kubeflow
+spec:
+  template:
+    spec:
+      containers:
+        - name: enterprise-gateway
+          env:
+            - name: EG_SHARED_NAMESPACE
+              value: "True"
+            - name: EG_NAMESPACE
+              value: "kubeflow-kernels"
+            - name: EG_KERNEL_LAUNCH_TIMEOUT
+              value: "600"
+            - name: KERNEL_LAUNCH_TIMEOUT
+              value: "600"

@@ -1,0 +1,316 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  labels:
+    app: enterprise-gateway
+    chart: enterprise-gateway-3.2.3
+    component: enterprise-gateway
+    heritage: Helm
+    release: enterprise-gateway
+  name: enterprise-gateway-sa
+  namespace: kubeflow
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  labels:
+    app: enterprise-gateway
+    chart: enterprise-gateway-3.2.3
+    component: enterprise-gateway
+    heritage: Helm
+    release: enterprise-gateway
+  name: kernel-image-puller-sa
+  namespace: kubeflow
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  labels:
+    app: enterprise-gateway
+    chart: enterprise-gateway-3.2.3
+    component: enterprise-gateway
+    heritage: Helm
+    release: enterprise-gateway
+  name: enterprise-gateway-controller
+rules:
+- apiGroups:
+  - ""
+  resources:
+  - pods
+  - namespaces
+  - services
+  - configmaps
+  - secrets
+  - persistentvolumes
+  - persistentvolumeclaims
+  verbs:
+  - get
+  - watch
+  - list
+  - create
+  - delete
+- apiGroups:
+  - rbac.authorization.k8s.io
+  resources:
+  - rolebindings
+  verbs:
+  - get
+  - list
+  - create
+  - delete
+- apiGroups:
+  - sparkoperator.k8s.io
+  resources:
+  - sparkapplications
+  - sparkapplications/status
+  - scheduledsparkapplications
+  - scheduledsparkapplications/status
+  verbs:
+  - get
+  - watch
+  - list
+  - create
+  - delete
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  labels:
+    app: enterprise-gateway
+    chart: enterprise-gateway-3.2.3
+    component: kernel
+    heritage: Helm
+    release: enterprise-gateway
+  name: kernel-controller
+rules:
+- apiGroups:
+  - ""
+  resources:
+  - pods
+  verbs:
+  - get
+  - watch
+  - list
+  - create
+  - delete
+- apiGroups:
+  - ""
+  resources:
+  - configmaps
+  verbs:
+  - list
+  - create
+- apiGroups:
+  - ""
+  resources:
+  - services
+  - persistentvolumeclaims
+  verbs:
+  - list
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  labels:
+    app: enterprise-gateway
+    chart: enterprise-gateway-3.2.3
+    component: kernel-image-puller
+    heritage: Helm
+    release: enterprise-gateway
+  name: kip-controller
+rules:
+- apiGroups:
+  - ""
+  resources:
+  - pods
+  verbs:
+  - get
+  - watch
+  - list
+  - create
+  - delete
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  labels:
+    app: enterprise-gateway
+    chart: enterprise-gateway-3.2.3
+    component: enterprise-gateway
+    heritage: Helm
+    release: enterprise-gateway
+  name: enterprise-gateway-controller
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: enterprise-gateway-controller
+subjects:
+- kind: ServiceAccount
+  name: enterprise-gateway-sa
+  namespace: kubeflow
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  labels:
+    app: enterprise-gateway
+    chart: enterprise-gateway-3.2.3
+    component: kernel-image-puller
+    heritage: Helm
+    release: enterprise-gateway
+  name: enterprise-gateway-kip
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kip-controller
+subjects:
+- kind: ServiceAccount
+  name: kernel-image-puller-sa
+  namespace: kubeflow
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: enterprise-gateway
+    chart: enterprise-gateway-3.2.3
+    component: enterprise-gateway
+    heritage: Helm
+    release: enterprise-gateway
+  name: enterprise-gateway
+  namespace: kubeflow
+spec:
+  ports:
+  - name: http
+    port: 8888
+    targetPort: 8888
+  - name: http-response
+    port: 8877
+    targetPort: 8877
+  selector:
+    app: enterprise-gateway
+    gateway-selector: enterprise-gateway
+  sessionAffinity: ClientIP
+  type: NodePort
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: enterprise-gateway
+    chart: enterprise-gateway-3.2.3
+    component: enterprise-gateway
+    gateway-selector: enterprise-gateway
+    heritage: Helm
+    release: enterprise-gateway
+  name: enterprise-gateway
+  namespace: kubeflow
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: enterprise-gateway
+      gateway-selector: enterprise-gateway
+  template:
+    metadata:
+      labels:
+        app: enterprise-gateway
+        component: enterprise-gateway
+        gateway-selector: enterprise-gateway
+    spec:
+      containers:
+      - env:
+        - name: EG_PORT
+          value: "8888"
+        - name: EG_RESPONSE_PORT
+          value: "8877"
+        - name: EG_NAMESPACE
+          value: kubeflow
+        - name: EG_KERNEL_CLUSTER_ROLE
+          value: kernel-controller
+        - name: EG_SHARED_NAMESPACE
+          value: "False"
+        - name: EG_MIRROR_WORKING_DIRS
+          value: "False"
+        - name: EG_CULL_IDLE_TIMEOUT
+          value: "3600"
+        - name: EG_CULL_CONNECTED
+          value: "False"
+        - name: EG_LOG_LEVEL
+          value: DEBUG
+        - name: EG_KERNEL_LAUNCH_TIMEOUT
+          value: "60"
+        - name: EG_KERNEL_INFO_TIMEOUT
+          value: ""
+        - name: EG_ALLOWED_KERNELS
+          value: '["r_kubernetes","python_kubernetes","python_tf_kubernetes","python_tf_gpu_kubernetes","scala_kubernetes","spark_r_kubernetes","spark_python_kubernetes","spark_scala_kubernetes","spark_python_operator"]'
+        - name: EG_DEFAULT_KERNEL_NAME
+          value: python_kubernetes
+        - name: EG_INHERITED_ENVS
+          value: PATH
+        image: elyra/enterprise-gateway:3.2.3
+        imagePullPolicy: IfNotPresent
+        name: enterprise-gateway
+        ports:
+        - containerPort: 8888
+        - containerPort: 8877
+      serviceAccountName: enterprise-gateway-sa
+      terminationGracePeriodSeconds: 30
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  labels:
+    app: enterprise-gateway
+    chart: enterprise-gateway-3.2.3
+    component: kernel-image-puller
+    gateway-selector: enterprise-gateway
+    heritage: Helm
+    release: enterprise-gateway
+  name: kernel-image-puller
+  namespace: kubeflow
+spec:
+  selector:
+    matchLabels:
+      app: enterprise-gateway
+      name: kernel-image-puller
+  template:
+    metadata:
+      labels:
+        app: enterprise-gateway
+        chart: enterprise-gateway-3.2.3
+        component: kernel-image-puller
+        heritage: Helm
+        name: kernel-image-puller
+        release: enterprise-gateway
+    spec:
+      containers:
+      - env:
+        - name: KIP_LOG_LEVEL
+          value: DEBUG
+        - name: KIP_GATEWAY_HOST
+          value: http://enterprise-gateway.kubeflow:8888
+        - name: KIP_VALIDATE_CERT
+          value: "false"
+        - name: KIP_INTERVAL
+          value: "300"
+        - name: KIP_PULL_POLICY
+          value: IfNotPresent
+        - name: KIP_CRI_ENDPOINT
+          value: unix:///var/run/docker.sock
+        - name: KIP_DEFAULT_CONTAINER_REGISTRY
+          value: docker.io
+        - name: KIP_IMAGE_FETCHER
+          value: KernelSpecsFetcher
+        image: elyra/kernel-image-puller:3.2.3
+        imagePullPolicy: IfNotPresent
+        name: kernel-image-puller
+        volumeMounts:
+        - mountPath: /var/run/docker.sock
+          name: cri-socket
+          readOnly: true
+      serviceAccountName: kernel-image-puller-sa
+      volumes:
+      - hostPath:
+          path: /var/run/docker.sock
+        name: cri-socket

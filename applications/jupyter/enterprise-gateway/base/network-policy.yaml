@@ -1,0 +1,28 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: enterprise-gateway
+  namespace: kubeflow
+spec:
+  podSelector:
+    matchLabels:
+      app: enterprise-gateway
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - {}
+  egress:
+  - {}
+---
+apiVersion: security.istio.io/v1beta1
+kind: AuthorizationPolicy
+metadata:
+  name: enterprise-gateway
+  namespace: kubeflow
+spec:
+  selector:
+    matchLabels:
+      app: enterprise-gateway
+  rules:
+  - {}

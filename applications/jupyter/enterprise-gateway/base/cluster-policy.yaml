@@ -1,0 +1,46 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: inject-enterprise-gateway-config
+  annotations:
+    policies.kyverno.io/title: Inject Enterprise Gateway Config
+    policies.kyverno.io/category: Jupyter
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: >-
+      Injects the EG_URL and JUPYTER_* environment variables into all Kubeflow Notebook pods
+      to automatically connect them to the Jupyter Enterprise Gateway service.
+spec:
+  validationFailureAction: Enforce
+  background: false
+  rules:
+  - name: inject-eg-config
+    match:
+      any:
+      - resources:
+          kinds:
+          - Pod
+          selector:
+            matchExpressions:
+            - key: notebook-name
+              operator: Exists
+    mutate:
+      patchStrategicMerge:
+        spec:
+          containers:
+          - (name): "*"
+            env:
+            - name: EG_URL
+              value: "http://enterprise-gateway.kubeflow.svc.cluster.local:8888"
+            - name: JUPYTER_GATEWAY_URL
+              value: "http://enterprise-gateway.kubeflow.svc.cluster.local:8888"
+            - name: JUPYTER_GATEWAY_REQUEST_TIMEOUT
+              value: "600"
+            - name: JUPYTER_GATEWAY_CONNECT_TIMEOUT
+              value: "600"
+            - name: JUPYTER_SERVER_APP_KERNEL_MANAGER_CLASS
+              value: "jupyter_server.gateway.managers.GatewayKernelManager"
+            - name: JUPYTER_SERVER_APP_SESSION_MANAGER_CLASS
+              value: "jupyter_server.gateway.managers.GatewaySessionManager"
+            - name: JUPYTER_SERVER_APP_KERNEL_SPEC_MANAGER_CLASS
+              value: "jupyter_server.gateway.managers.GatewayKernelSpecManager"

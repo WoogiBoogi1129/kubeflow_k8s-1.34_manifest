@@ -1,0 +1,44 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: inject-kernel-security-context
+  annotations:
+    policies.kyverno.io/title: Inject Kernel Security and Istio Config
+    policies.kyverno.io/category: Jupyter
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: >-
+      Injects the required security context and Istio configuration into Jupyter Kernel pods.
+spec:
+  validationFailureAction: Enforce
+  background: false
+  rules:
+  - name: inject-kernel-security
+    match:
+      any:
+      - resources:
+          kinds:
+          - Pod
+          namespaces:
+          - kubeflow-kernels
+          name: "jovyan-*"
+    mutate:
+      patchStrategicMerge:
+        metadata:
+          annotations:
+            sidecar.istio.io/inject: "false"
+        spec:
+          securityContext:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+            runAsUser: 1000
+            runAsGroup: 100
+            fsGroup: 100
+          containers:
+          - (name): "*"
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL

@@ -1,0 +1,23 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: enterprise-gateway
+  namespace: kubeflow
+spec:
+  template:
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        # Setting runAsUser to 1000 (jovyan) to comply with 'runAsNonRoot: true' because the image is built with USER jovyan (string) instead of UID 1000.
+        runAsUser: 1000
+        runAsGroup: 100
+        fsGroup: 100
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: enterprise-gateway
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
